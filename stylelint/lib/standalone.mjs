@@ -6,6 +6,7 @@ const debug = createDebug('stylelint:standalone');
 
 import fastGlob from 'fast-glob';
 import { globby } from 'globby';
+import micromatch from 'micromatch';
 import normalizePath from 'normalize-path';
 import writeFileAtomic from 'write-file-atomic';
 
@@ -40,6 +41,7 @@ const ALWAYS_IGNORED_GLOBS = ['**/node_modules/**'];
  * @type {import('stylelint').PublicApi['lint']}
  */
 export default async function standalone({
+	abortSignal,
 	allowEmptyInput,
 	cache,
 	cacheLocation,
@@ -61,7 +63,7 @@ export default async function standalone({
 	ignoreDisables,
 	ignorePath,
 	ignorePattern,
-	maxWarnings,
+	maxWarnings: maxWarningsOpt,
 	quiet,
 	quietDeprecationWarnings = false,
 	reportDescriptionlessDisables,
@@ -113,6 +115,7 @@ export default async function standalone({
 		reportInvalidScopeDisables,
 		reportDescriptionlessDisables,
 		reportUnscopedDisables,
+		maxWarnings: maxWarningsOpt,
 		customSyntax,
 		fix,
 		computeEditInfo,
@@ -123,6 +126,11 @@ export default async function standalone({
 	});
 
 	const formatterFunction = await getFormatter(stylelint);
+	const maxWarnings = await resolveOptionValue({
+		stylelint,
+		name: 'maxWarnings',
+		default: maxWarningsOpt,
+	});
 
 	if (!files) {
 		assertString(code);
@@ -135,7 +143,8 @@ export default async function standalone({
 		// if file is ignored, return nothing
 		if (
 			absoluteCodeFilename &&
-			!filterFilePaths(ignorer, [relative(cwd, absoluteCodeFilename)]).length
+			(!filterFilePaths(ignorer, [relative(cwd, absoluteCodeFilename)]).length ||
+				(!disableDefaultIgnores && micromatch.isMatch(absoluteCodeFilename, ALWAYS_IGNORED_GLOBS)))
 		) {
 			return prepareReturnValue({
 				results: [],
@@ -149,10 +158,19 @@ export default async function standalone({
 		let stylelintResult;
 
 		try {
+			if (abortSignal?.aborted) {
+				throw abortSignal.reason;
+			}
+
 			const postcssResult = await lintSource(stylelint, {
 				code,
 				codeFilename: absoluteCodeFilename,
+				abortSignal,
 			});
+
+			if (abortSignal?.aborted) {
+				throw abortSignal.reason;
+			}
 
 			stylelintResult = createPartialStylelintResult(postcssResult);
 		} catch (error) {
@@ -238,10 +256,19 @@ export default async function standalone({
 			debug(`Processing ${absoluteFilepath}`);
 
 			try {
+				if (abortSignal?.aborted) {
+					throw abortSignal.reason;
+				}
+
 				const postcssResult = await lintSource(stylelint, {
 					filePath: absoluteFilepath,
 					cache: useCache,
+					abortSignal,
 				});
+
+				if (abortSignal?.aborted) {
+					throw abortSignal.reason;
+				}
 
 				if (
 					(postcssResult.stylelint.stylelintError || postcssResult.stylelint.stylelintWarning) &&
