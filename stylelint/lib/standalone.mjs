@@ -144,7 +144,8 @@ export default async function standalone({
 		if (
 			absoluteCodeFilename &&
 			(!filterFilePaths(ignorer, [relative(cwd, absoluteCodeFilename)]).length ||
-				(!disableDefaultIgnores && micromatch.isMatch(absoluteCodeFilename, ALWAYS_IGNORED_GLOBS)))
+				(!disableDefaultIgnores &&
+					micromatch.isMatch(absoluteCodeFilename, ALWAYS_IGNORED_GLOBS, { dot: true })))
 		) {
 			return prepareReturnValue({
 				results: [],
@@ -156,6 +157,7 @@ export default async function standalone({
 		}
 
 		let stylelintResult;
+		let fixedCss;
 
 		try {
 			if (abortSignal?.aborted) {
@@ -168,6 +170,16 @@ export default async function standalone({
 				abortSignal,
 			});
 
+			const autofix = normalizeFixMode(stylelint._options.fix) ?? config?.fix ?? false;
+
+			if (autofix && !postcssResult.stylelint.ignored) {
+				fixedCss = postcssResult.root.toString(postcssResult.opts.syntax);
+
+				if (code !== fixedCss) {
+					postcssResult.stylelint.autofixed = true;
+				}
+			}
+
 			if (abortSignal?.aborted) {
 				throw abortSignal.reason;
 			}
@@ -179,7 +191,6 @@ export default async function standalone({
 
 		await postProcessStylelintResult(stylelint, stylelintResult, absoluteCodeFilename);
 
-		const postcssResult = stylelintResult._postcssResult;
 		const returnValue = prepareReturnValue({
 			results: [stylelintResult],
 			maxWarnings,
@@ -188,14 +199,8 @@ export default async function standalone({
 			cwd,
 		});
 
-		const autofix = normalizeFixMode(stylelint._options.fix) ?? config?.fix ?? false;
-
-		if (autofix && postcssResult && !postcssResult.stylelint.ignored) {
-			returnValue.code = postcssResult.opts
-				? // If we're fixing, the output should be the fixed code
-					postcssResult.root.toString(postcssResult.opts.syntax)
-				: // If the writing of the fix is disabled, the input code is returned as-is
-					code;
+		if (fixedCss !== undefined) {
+			returnValue.code = fixedCss;
 		}
 
 		return returnValue;
@@ -290,6 +295,7 @@ export default async function standalone({
 						postcssResult.root.source.input.css !== fixedCss
 					) {
 						await writeFileAtomic(absoluteFilepath, fixedCss);
+						postcssResult.stylelint.autofixed = true;
 					}
 				}
 
