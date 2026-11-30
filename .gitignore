@@ -100,6 +100,7 @@
 !eslint/lib/cli.js
 !eslint/lib/eslint
 !eslint/lib/eslint/eslint.js
+!eslint/lib/eslint/legacy-eslint.js
 !eslint/lib/linter
 !eslint/lib/linter/linter.js
 !eslint/lib/options.js
@@ -113,3 +114,17 @@
 !stylelint
 !stylelint/lib
 !stylelint/lib/getPostcssResult.mjs
+!stylelint/lib/augmentConfig.mjs
+!stylelint/lib/cli.mjs
+!stylelint/lib/normalizeAllRuleSettings.mjs
+!stylelint/lib/standalone.mjs
+!stylelint/lib/utils
+!stylelint/lib/utils/resolveSilent.mjs
+!stylelint/lib/lintPostcssResult.mjs
+!stylelint/lib/rules
+!stylelint/lib/rules/no-duplicate-selectors
+!stylelint/lib/rules/no-duplicate-selectors/index.mjs
+!stylelint-color-format
+!stylelint-color-format/rules
+!stylelint-color-format/rules/color-format
+!stylelint-color-format/rules/color-format/format.js

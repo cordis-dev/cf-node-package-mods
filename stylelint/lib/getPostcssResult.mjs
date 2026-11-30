@@ -1,17 +1,15 @@
 import { readFile } from 'node:fs/promises';
 
-import LazyResult from 'postcss/lib/lazy-result';
-import postcss from 'postcss';
 import path from 'path';
+import postcss from 'postcss';
 
 import dynamicImport from './utils/dynamicImport.mjs';
 import getModulePath from './utils/getModulePath.mjs';
+import normalizeFilePath from './utils/normalizeFilePath.mjs';
+import normalizeFixMode from './utils/normalizeFixMode.mjs';
 
-/** @typedef {import('postcss').Result} Result */
-/** @typedef {import('postcss').Syntax} Syntax */
-/** @typedef {import('stylelint').CustomSyntax} CustomSyntax */
-/** @typedef {import('stylelint').GetPostcssOptions} GetPostcssOptions */
-/** @typedef {import('stylelint').InternalApi} StylelintInternalApi */
+/** @import {Result, Syntax} from 'postcss' */
+/** @import {CustomSyntax, GetPostcssOptions, InternalApi as StylelintInternalApi} from 'stylelint' */
 
 const postcssProcessor = postcss();
 
@@ -19,24 +17,26 @@ const postcssProcessor = postcss();
  * @param {StylelintInternalApi} stylelint
  * @param {GetPostcssOptions} options
  *
- * @returns {Promise<Result>}
+ * @returns {Promise<{ result: Result, code: string }>}
  */
 export default async function getPostcssResult(stylelint, { customSyntax, filePath, code } = {}) {
-	const cached = filePath ? stylelint._postcssResultCache.get(filePath) : undefined;
+	const normalizedPath = filePath ? normalizeFilePath(filePath) : undefined;
+	const cached = normalizedPath ? stylelint._postcssResultCache.get(normalizedPath) : undefined;
 
 	if (cached) {
 		return cached;
 	}
-	
-	const fileExtension = filePath ? path.extname(filePath).slice(1).toLowerCase() : '';
+
+	const fileExtension = normalizedPath ? path.extname(normalizedPath).slice(1).toLowerCase() : '';
 	if (previouslyInferredExtensions[fileExtension])
 	{
 		customSyntax = previouslyInferredExtensions[fileExtension];
 	}
 
+	const fix = normalizeFixMode(stylelint._options.fix);
 	const syntax = await (customSyntax
 		? getCustomSyntax(customSyntax, stylelint._options.configBasedir)
-		: cssSyntax(stylelint._options.fix));
+		: cssSyntax(fix === 'lax'));
 
 	const postcssOptions = {
 		from: filePath,
@@ -56,13 +56,26 @@ export default async function getPostcssResult(stylelint, { customSyntax, filePa
 		throw new Error('code or filePath required');
 	}
 
-	const postcssResult = await new LazyResult(postcssProcessor, getCode, postcssOptions);
+	const postcssResult = {
+		result: await postcssProcessor.process(getCode, postcssOptions).async(),
+		code: getCode,
+	};
 
-	if (filePath) {
-		stylelint._postcssResultCache.set(filePath, postcssResult);
+	if (normalizedPath) {
+		stylelint._postcssResultCache.set(normalizedPath, postcssResult);
 	}
 
 	return postcssResult;
+}
+
+/**
+ * @param {boolean} fix
+ * @returns {Promise<Syntax>}
+ */
+async function cssSyntax(fix) {
+	const parse = await (fix ? import('postcss-safe-parser').then((m) => m.default) : postcss.parse);
+
+	return { parse, stringify: postcss.stringify };
 }
 
 /**
@@ -113,7 +126,7 @@ async function getCustomSyntax(customSyntax, basedir) {
 		return resolved;
 	}
 
-	if (typeof customSyntax === 'object') {
+	if (typeof customSyntax === 'object' || typeof customSyntax === 'function') {
 		if (typeof customSyntax.parse === 'function') {
 			return { ...customSyntax };
 		}
@@ -144,13 +157,3 @@ const previouslyInferredExtensions = {
 	xml: 'postcss-html',
 	xst: 'postcss-html',
 };
-
-/**
- * @param {boolean | undefined} fix
- * @returns {Promise<Syntax>}
- */
-async function cssSyntax(fix) {
-	const parse = await (fix ? import('postcss-safe-parser').then((m) => m.default) : postcss.parse);
-
-	return { parse, stringify: postcss.stringify };
-}
