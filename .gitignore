@@ -131,6 +131,9 @@
 !stylelint-color-format/rules
 !stylelint-color-format/rules/color-format
 !stylelint-color-format/rules/color-format/format.js
+!stylelint-value-no-unknown-custom-properties
+!stylelint-value-no-unknown-custom-properties/src
+!stylelint-value-no-unknown-custom-properties/src/index.mjs
 !tslint
 !tslint/lib
 !tslint/lib/rules
