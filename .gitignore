@@ -36,6 +36,12 @@
 !@remix-run/eslint-config/internal.js
 !@remix-run/eslint-config/jest-testing-library.js
 !@remix-run/eslint-config/node.js
+!@stylistic
+!@stylistic/stylelint-plugin
+!@stylistic/stylelint-plugin/dist
+!@stylistic/stylelint-plugin/dist/rules
+!@stylistic/stylelint-plugin/dist/rules/string-quotes
+!@stylistic/stylelint-plugin/dist/rules/string-quotes/index.js
 !@typescript-eslint
 !@typescript-eslint/eslint-plugin
 !@typescript-eslint/eslint-plugin/dist
@@ -122,6 +128,10 @@
 !stylelint/lib/lintPostcssResult.mjs
 !stylelint/lib/normalizeAllRuleSettings.mjs
 !stylelint/lib/rules
+!stylelint/lib/rules/font-family-name-quotes
+!stylelint/lib/rules/font-family-name-quotes/index.mjs
+!stylelint/lib/rules/function-url-quotes
+!stylelint/lib/rules/function-url-quotes/index.mjs
 !stylelint/lib/rules/no-duplicate-selectors
 !stylelint/lib/rules/no-duplicate-selectors/index.mjs
 !stylelint/lib/standalone.mjs
